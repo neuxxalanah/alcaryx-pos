@@ -271,14 +271,16 @@
       try {
         const res = await fetch(API_URL + '?action=locations&_t=' + Date.now());
         const json = await res.json();
-        const locs = (json && Array.isArray(json.data) && json.data.length) ? json.data : ['Summarecon Mall Serpong', 'Pondok Indah Mall 3'];
+        const locs = (json && Array.isArray(json.data) && json.data.length)
+          ? json.data
+          : ['EvolveTCG - Summarecon Mall Serpong', 'Fancon - Pondok Indah Mall 3'];
         sel.innerHTML = locs.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
         if (prevSelected && locs.includes(prevSelected)) {
           sel.value = prevSelected;
         }
       } catch (e) {
         if (!sel.options.length) {
-          sel.innerHTML = '<option value="Summarecon Mall Serpong">Summarecon Mall Serpong</option>';
+          sel.innerHTML = '<option value="EvolveTCG - Summarecon Mall Serpong">EvolveTCG - Summarecon Mall Serpong</option>';
         }
       }
       saveConfig();
