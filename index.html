@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Alcaryx POS</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #21262d;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --ok: #2ea043;
+      --border: #30363d;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+
+    .top-bar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(13, 17, 23, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand-title { font-size: 17px; font-weight: 700; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .cart-pill {
+      background: var(--accent); color: #fff; border: none; border-radius: 999px;
+      padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .page { display: none; padding: 12px 14px; }
+    .page.active { display: block; }
+
+    .notice {
+      margin: 10px 14px 0; padding: 10px 12px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 12px; color: var(--muted); line-height: 1.4;
+    }
+    .queue-alert {
+      margin: 10px 14px 0; padding: 10px 12px; border-radius: 10px;
+      background: #2b210e; border: 1px solid #9e6a03; color: #e3b341;
+      font-size: 12px; display: none; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    .search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input, select, button {
+      font-family: inherit; font-size: 16px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    }
+    input, select { padding: 11px 12px; width: 100%; }
+    button { padding: 11px 14px; font-weight: 600; cursor: pointer; }
+    .btn-blue { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-green { background: var(--ok); border-color: var(--ok); color: #fff; width: 100%; padding: 14px; font-size: 16px; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); width: 100%; }
+    .btn-remove { background: transparent; border-color: #6e2b2b; color: #ff7b72; padding: 7px 11px; font-size: 12px; }
+
+    #qrReader {
+      display: none; margin-bottom: 12px; border-radius: 12px;
+      overflow: hidden; border: 1px solid var(--border); background: #000;
+    }
+
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .item-row {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .item-info { min-width: 0; flex: 1; }
+    .item-sku { font-size: 11px; color: var(--muted); }
+    .item-name { font-size: 14px; font-weight: 700; margin: 2px 0; line-height: 1.3; }
+    .item-meta { font-size: 12px; color: #79c0ff; }
+    .item-stock { font-size: 11px; color: #56d364; margin-top: 2px; }
+    .add-btn {
+      background: var(--surface-2); border-color: var(--accent); color: #79c0ff;
+      min-width: 46px; height: 46px; font-size: 20px; padding: 0; border-radius: 10px;
+    }
+    .add-btn:active { background: var(--accent); color: #fff; }
+
+    .cart-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    }
+    .cart-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+    .cart-fields { display: grid; grid-template-columns: 86px 1fr; gap: 8px; }
+    .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .lbl.span-2 { grid-column: 1 / -1; }
+    .cart-sub {
+      margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; font-size: 13px;
+    }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-top: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .row-between { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .total-txt { font-size: 18px; font-weight: 800; color: #56d364; }
+    #customPaymentInput { display: none; margin-top: 8px; }
+
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    }
+    .tab-btn {
+      background: transparent; border: none; border-radius: 10px;
+      padding: 8px 4px; font-size: 12px; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--surface-2); color: #fff; }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div>
+      <div class="brand-title">Alcaryx POS</div>
+      <div id="subInfo" class="brand-sub">Memuat...</div>
+    </div>
+    <button type="button" class="cart-pill" onclick="openTab('cart')">
+      Keranjang (<span id="topBadge">0</span>)
+    </button>
+  </header>
+
+  <div id="queueBox" class="queue-alert">
+    <span id="queueMsg"></span>
+    <button type="button" onclick="syncQueue()" style="padding:6px 10px;font-size:12px;">Kirim</button>
+  </div>
+  <div id="statusBox" class="notice">Siap digunakan.</div>
+
+  <section id="tab-products" class="page active">
+    <div class="search-row">
+      <input id="searchBox" type="search" placeholder="Cari nama atau SKU..." oninput="renderProducts()" />
+      <button type="button" id="qrBtn" class="btn-blue" onclick="toggleQr()">QR</button>
+    </div>
+    <div id="qrReader"></div>
+    <div id="productList" class="item-list">Memuat barang...</div>
+  </section>
+
+  <section id="tab-cart" class="page">
+    <div id="cartList">Belum ada barang dipilih.</div>
+    <div class="panel">
+      <div class="row-between">
+        <span>Total Diskon / Selisih</span>
+        <strong id="sumDisc">Rp 0</strong>
+      </div>
+      <div class="row-between total-txt">
+        <span>Total Tagihan</span>
+        <span id="sumTotal">Rp 0</span>
+      </div>
+
+      <label class="lbl">
+        <span>Metode Pembayaran</span>
+        <select id="paySelect" onchange="toggleCustomPay()">
+          <option value="Transfer">Transfer</option>
+          <option value="Cash">Cash</option>
+          <option value="Lainnya">Lainnya</option>
+        </select>
+        <input id="customPaymentInput" type="text" placeholder="Ketik metode bayar (misal: QRIS / EDC / GoPay)..." />
+      </label>
+
+      <button type="button" id="saveBtn" class="btn-green" onclick="checkout()">Catat Penjualan</button>
+    </div>
+  </section>
+
+  <section id="tab-config" class="page">
+    <div class="panel">
+      <label class="lbl">
+        <span>Lokasi Event</span>
+        <select id="locSelect" onchange="saveConfig(); updateSub(); fetchProducts();"></select>
+      </label>
+      <label class="lbl">
+        <span>PIC / Kasir</span>
+        <select id="picSelect" onchange="saveConfig(); updateSub();">
+          <option value="Agung">Agung</option>
+          <option value="Sherly">Sherly</option>
+          <option value="Alfin">Alfin</option>
+          <option value="Rizki">Rizki</option>
+        </select>
+      </label>
+      <button type="button" class="btn-ghost" onclick="refreshAllData()">Sync Stok Terbaru</button>
+    </div>
+  </section>
+
+  <nav class="bottom-bar">
+    <button type="button" id="nav-products" class="tab-btn active" onclick="openTab('products')">Barang</button>
+    <button type="button" id="nav-cart" class="tab-btn" onclick="openTab('cart')">Keranjang (<span id="navBadge">0</span>)</button>
+    <button type="button" id="nav-config" class="tab-btn" onclick="openTab('config')">Event & PIC</button>
+  </nav>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzdIbrjHUx-Tb4gek-W28rGT7i3Fahz8StZN5p21AO4NLGwgLNHESb8tSas9pEMMsaT_Q/exec';
+    const PREF_KEY = 'alcaryx_standalone_pref_v1';
+    const QUEUE_KEY = 'alcaryx_standalone_queue_v1';
+
+    let products = [];
+    let cart = [];
+    let scanner = null;
+    let scanning = false;
+    let lastCode = '';
+    let lastTime = 0;
+
+    function rp(n) { return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID'); }
+    function setStatus(t) { document.getElementById('statusBox').textContent = t; }
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function openTab(name) {
+      if (name !== 'products' && scanning) stopQr();
+      ['products', 'cart', 'config'].forEach(k => {
+        document.getElementById('tab-' + k).classList.toggle('active', k === name);
+        document.getElementById('nav-' + k).classList.toggle('active', k === name);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateSub() {
+      const lok = document.getElementById('locSelect').value || '-';
+      const pic = document.getElementById('picSelect').value || '-';
+      document.getElementById('subInfo').textContent = lok + ' • PIC: ' + pic;
+    }
+
+    function saveConfig() {
+      localStorage.setItem(PREF_KEY, JSON.stringify({
+        lokasi: document.getElementById('locSelect').value,
+        pic: document.getElementById('picSelect').value
+      }));
+    }
+
+    function getQueue() { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); }
+    function setQueue(arr) {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(arr));
+      const box = document.getElementById('queueBox');
+      if (arr.length > 0) {
+        box.style.display = 'flex';
+        document.getElementById('queueMsg').textContent = arr.length + ' transaksi tertunda.';
+      } else {
+        box.style.display = 'none';
+      }
+    }
+
+    function toggleCustomPay() {
+      const v = document.getElementById('paySelect').value;
+      const inp = document.getElementById('customPaymentInput');
+      if (v === 'Lainnya') {
+        inp.style.display = 'block';
+        inp.focus();
+      } else {
+        inp.style.display = 'none';
+        inp.value = '';
+      }
+    }
+
+    async function fetchLocations() {
+      const saved = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+      const sel = document.getElementById('locSelect');
+      const prevSelected = sel.value || saved.lokasi || '';
+
+      try {
+        const res = await fetch(API_URL + '?action=locations&_t=' + Date.now());
+        const json = await res.json();
+        const locs = (json && Array.isArray(json.data) && json.data.length) ? json.data : ['Summarecon Mall Serpong', 'Pondok Indah Mall 3'];
+        sel.innerHTML = locs.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+        if (prevSelected && locs.includes(prevSelected)) {
+          sel.value = prevSelected;
+        }
+      } catch (e) {
+        if (!sel.options.length) {
+          sel.innerHTML = '<option value="Summarecon Mall Serpong">Summarecon Mall Serpong</option>';
+        }
+      }
+      saveConfig();
+      updateSub();
+    }
+
+    async function fetchProducts() {
+      const lokasi = document.getElementById('locSelect').value;
+      setStatus('Mengambil stok ' + lokasi + '...');
+      try {
+        const res = await fetch(API_URL + '?action=products&lokasi=' + encodeURIComponent(lokasi) + '&_t=' + Date.now());
+        const json = await res.json();
+        products = (json && Array.isArray(json.data)) ? json.data : [];
+        renderProducts();
+        setStatus('Siap (' + products.length + ' barang) • ' + lokasi);
+        syncQueue();
+      } catch (e) {
+        setStatus('Gagal ambil stok: ' + e.message);
+      }
+    }
+
+    async function refreshAllData() {
+      await fetchLocations();
+      await fetchProducts();
+    }
+
+    function renderProducts() {
+      const q = document.getElementById('searchBox').value.trim().toLowerCase();
+      const lok = document.getElementById('locSelect').value;
+      const filtered = products.filter(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
+      const box = document.getElementById('productList');
+
+      if (!filtered.length) {
+        box.innerHTML = '<div class="cart-box" style="color:var(--muted);">Tidak ada barang cocok.</div>';
+        return;
+      }
+
+      box.innerHTML = filtered.map((p, idx) => `
+        <div class="item-row">
+          <div class="item-info">
+            <div class="item-sku">${esc(p.sku)}</div>
+            <div class="item-name">${esc(p.name)}</div>
+            <div class="item-meta">${rp(p.normalPrice)}</div>
+            <div class="item-stock">Stok ${esc(lok)}: ${p.eventStock}</div>
+          </div>
+          <button type="button" class="add-btn" onclick="addFromList(${idx})">+</button>
+        </div>
+      `).join('');
+      window._viewList = filtered;
+    }
+
+    function addItem(p) {
+      const found = cart.find(c => c.sku === p.sku && c.dealPrice === p.normalPrice);
+      if (found) found.qty += 1;
+      else cart.push({ sku: p.sku, name: p.name, qty: 1, normalPrice: p.normalPrice, dealPrice: p.normalPrice });
+      renderCart();
+      setStatus('+1 ' + p.name);
+    }
+
+    function addFromList(idx) {
+      const p = (window._viewList || [])[idx];
+      if (p) addItem(p);
+    }
+
+    function addFromSku(sku) {
+      const p = products.find(x => x.sku.toLowerCase() === sku.toLowerCase());
+      if (!p) { setStatus('SKU ' + sku + ' tidak ditemukan.'); return; }
+      addItem(p);
+    }
+
+    function toggleQr() {
+      if (scanning) stopQr();
+      else startQr();
+    }
+
+    function startQr() {
+      const el = document.getElementById('qrReader');
+      const btn = document.getElementById('qrBtn');
+      el.style.display = 'block';
+      btn.textContent = 'Tutup';
+      if (!scanner) scanner = new Html5Qrcode('qrReader');
+
+      scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 210, height: 210 } },
+        txt => {
+          const code = String(txt || '').trim();
+          const now = Date.now();
+          if (!code || (code === lastCode && now - lastTime < 1200)) return;
+          lastCode = code;
+          lastTime = now;
+          addFromSku(code);
+        },
+        () => {}
+      ).then(() => {
+        scanning = true;
+        setStatus('Kamera aktif. Arahkan ke QR SKU.');
+      }).catch(err => {
+        setStatus('Kamera gagal: ' + (err.message || err));
+        stopQr();
+      });
+    }
+
+    function stopQr() {
+      const el = document.getElementById('qrReader');
+      const btn = document.getElementById('qrBtn');
+      if (scanner && scanning) {
+        scanner.stop().catch(() => {}).finally(() => {
+          scanning = false;
+          el.style.display = 'none';
+          btn.textContent = 'QR';
+        });
+      } else {
+        scanning = false;
+        el.style.display = 'none';
+        btn.textContent = 'QR';
+      }
+    }
+
+    function refreshTotals() {
+      const totalQty = cart.reduce((a, b) => a + b.qty, 0);
+      document.getElementById('topBadge').textContent = totalQty;
+      document.getElementById('navBadge').textContent = totalQty;
+
+      let discSum = 0, billSum = 0;
+      cart.forEach((item, i) => {
+        const d = (item.normalPrice - item.dealPrice) * item.qty;
+        const s = item.dealPrice * item.qty;
+        discSum += d;
+        billSum += s;
+        const dEl = document.getElementById('d-' + i);
+        const sEl = document.getElementById('s-' + i);
+        if (dEl) dEl.value = rp(d);
+        if (sEl) sEl.textContent = rp(s);
+      });
+
+      document.getElementById('sumDisc').textContent = rp(discSum);
+      document.getElementById('sumTotal').textContent = rp(billSum);
+    }
+
+    function setQty(i, v) { cart[i].qty = Math.max(1, parseInt(v, 10) || 1); refreshTotals(); }
+    function setDeal(i, v) {
+      const n = Number(String(v).replace(/[^0-9]/g, ''));
+      cart[i].dealPrice = Math.max(0, isNaN(n) ? 0 : n);
+      refreshTotals();
+    }
+    function delCart(i) { cart.splice(i, 1); renderCart(); }
+
+    function renderCart() {
+      const totalQty = cart.reduce((a, b) => a + b.qty, 0);
+      document.getElementById('topBadge').textContent = totalQty;
+      document.getElementById('navBadge').textContent = totalQty;
+
+      const box = document.getElementById('cartList');
+      if (!cart.length) {
+        box.innerHTML = '<div class="cart-box" style="color:var(--muted);">Belum ada barang dipilih.</div>';
+        document.getElementById('sumDisc').textContent = rp(0);
+        document.getElementById('sumTotal').textContent = rp(0);
+        return;
+      }
+
+      box.innerHTML = cart.map((item, i) => {
+        const d = (item.normalPrice - item.dealPrice) * item.qty;
+        const s = item.dealPrice * item.qty;
+        return `
+          <div class="cart-box">
+            <div class="cart-top">
+              <div>
+                <div style="font-weight:700;font-size:14px;">${esc(item.name)}</div>
+                <div style="font-size:11px;color:var(--muted);">Normal: ${rp(item.normalPrice)} (${esc(item.sku)})</div>
+              </div>
+              <button type="button" class="btn-remove" onclick="delCart(${i})">Hapus</button>
+            </div>
+            <div class="cart-fields">
+              <label class="lbl">
+                <span>Qty</span>
+                <input type="number" inputmode="numeric" min="1" value="${item.qty}" onchange="setQty(${i}, this.value)" />
+              </label>
+              <label class="lbl">
+                <span>Harga Deal (Rp)</span>
+                <input type="number" inputmode="numeric" min="0" step="500" value="${item.dealPrice}" onchange="setDeal(${i}, this.value)" />
+              </label>
+              <label class="lbl span-2">
+                <span>Selisih / Diskon</span>
+                <input id="d-${i}" type="text" readonly value="${rp(d)}" />
+              </label>
+            </div>
+            <div class="cart-sub">
+              <span style="color:var(--muted);">Subtotal</span>
+              <strong id="s-${i}">${rp(s)}</strong>
+            </div>
+          </div>
+        `;
+      }).join('');
+      refreshTotals();
+    }
+
+    async function sendOrder(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'saveTransaction', payload })
+      });
+      return await res.json();
+    }
+
+    async function checkout() {
+      if (!cart.length) { setStatus('Keranjang kosong.'); openTab('products'); return; }
+
+      const selPay = document.getElementById('paySelect').value;
+      const customInp = document.getElementById('customPaymentInput');
+      let paymentMethod = selPay;
+      if (selPay === 'Lainnya') {
+        const typed = customInp.value.trim();
+        if (!typed) { setStatus('Isi metode bayar di kolom Lainnya.'); customInp.focus(); return; }
+        paymentMethod = typed;
+      }
+
+      const payload = {
+        lokasi: document.getElementById('locSelect').value,
+        pic: document.getElementById('picSelect').value,
+        paymentMethod,
+        items: cart.map(c => ({ ...c }))
+      };
+
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      setStatus('Menyimpan...');
+
+      try {
+        const out = await sendOrder(payload);
+        btn.disabled = false;
+        if (out && out.ok) {
+          cart = [];
+          customInp.value = '';
+          renderCart();
+          fetchProducts();
+          openTab('products');
+          setStatus('Tersimpan (' + out.txId + ').');
+        } else {
+          queueOrder(payload, (out && out.error) || 'Gagal simpan');
+        }
+      } catch (e) {
+        btn.disabled = false;
+        queueOrder(payload, 'Sinyal terputus');
+      }
+    }
+
+    function queueOrder(payload, reason) {
+      const q = getQueue();
+      q.push(payload);
+      setQueue(q);
+      cart = [];
+      renderCart();
+      setStatus('Disimpan lokal (' + reason + '). Tekan Kirim saat sinyal aman.');
+    }
+
+    async function syncQueue() {
+      const q = getQueue();
+      if (!q.length) return;
+      try {
+        const out = await sendOrder(q[0]);
+        if (out && out.ok) {
+          const rest = q.slice(1);
+          setQueue(rest);
+          setStatus('Antrean terkirim (' + out.txId + ').');
+          if (rest.length > 0) syncQueue();
+        }
+      } catch (e) {}
+    }
+
+    async function init() {
+      const saved = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+      if (saved.pic) document.getElementById('picSelect').value = saved.pic;
+      await refreshAllData();
+
+      setInterval(() => {
+        if (!scanning && cart.length === 0 && document.visibilityState === 'visible') {
+          refreshAllData();
+        }
+      }, 45000);
+    }
+
+    setQueue(getQueue());
+    renderCart();
+    init();
+  </script>
+</body>
+</html>
